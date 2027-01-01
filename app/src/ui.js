@@ -1,5 +1,5 @@
 window.UI = (() => {
-  const UI = { version: '0.7.1' };
+  const UI = { version: '0.8.0' };
   const $ = s => document.querySelector(s);
   let prefs = {};
   try { prefs = JSON.parse(localStorage.getItem('framepeg.v1') || '{}'); } catch (e) {}

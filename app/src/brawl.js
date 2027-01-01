@@ -44,14 +44,12 @@ window.BRAWL = (() => {
     const two = list.length === 1 && !tagged(c, true).length ? [list[0], list[0]] : list;
     return two.length === 2 && two.every(x => gold.has(x)) ? two : null;
   };
+  const combo = c => c.tags.some(x => key(x) === 'brawlhalla') && c.tags.some(x => ['team-combo', 'team-combos'].includes(key(x)));
   return {
     groups, fits, duo,
-    about: c => c.tags.some(x => key(x) === 'brawlhalla'),
-    team: c => c.tags.some(x => ['team-combo', 'team-combos'].includes(key(x))),
-    done(c) {
-      const full = [0, 1].filter(i => used(c, i).length && c.marks.some(m => m.player === i + 1)).length;
-      return full >= (this.team(c) ? 2 : 1);
-    },
+    combo,
+    link: (c, tags) => combo(c) ? ['#/brawlhalla', ...tags.map(item).filter(Boolean).map(x => x.id)].join('/') : `#/tag/${tags.map(encodeURIComponent).join('/')}`,
+    done: c => [0, 1].every(i => used(c, i).length && c.marks.some(m => m.player === i + 1)),
     art: c => `<div class="pic art">${duo(c).map(x => `<span><img src="assets/brawlhalla/goldforged/${x}.${x === 'unarmed' ? 'svg' : 'png'}" alt="" loading="lazy" decoding="async" data-w="${x}"></span>`).join('')}</div>`,
     weapons, moves, before,
     weapon: id => weapons.find(x => x.id === id),

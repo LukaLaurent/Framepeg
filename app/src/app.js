@@ -61,25 +61,18 @@
   };
 
   function brawlView(p) {
-    const own = clips.filter(BRAWL.about), team = own.filter(BRAWL.team), solo = own.filter(c => !BRAWL.team(c));
-    const sub = p[0] === 'clips' ? 'clips' : p[0] ? 'combos' : '', open = p.slice(p[0] === 'combos' || p[0] === 'clips' ? 1 : 0);
-    const shown = { combos: team, clips: solo }, label = { combos: t('brawlCombos'), clips: t('brawlClips') };
-    if (!sub) {
-      main.innerHTML = `<div class="brawl"><div class="brawl-head"><h1>${t('brawl')}</h1></div><div class="doors">${Object.keys(shown).map(k => `<a class="door" href="#/brawlhalla/${k}">${ic(k === 'combos' ? 'swords' : 'video_library')}<span><b>${label[k]}</b><small>${t(k === 'combos' ? 'brawlCombosText' : 'brawlClipsText')}</small></span><i>${shown[k].length}</i></a>`).join('')}</div></div>`;
-      return '';
-    }
-    const list = shown[sub], todo = list.filter(c => !BRAWL.done(c)), bare = open[0] === 'untagged', path = `#/brawlhalla/${sub}`, filter = sub === 'combos' && !bare;
-    main.innerHTML = `<div class="brawl"><div class="brawl-head"><h1>${t('brawl')}</h1></div><div class="brawl-bar"><nav class="seg" aria-label="${t('brawl')}">${Object.keys(shown).map(k => `<a href="#/brawlhalla/${k}" class="${k === sub ? 'on' : ''}"${k === sub ? ' aria-current="page"' : ''}>${label[k]}</a>`).join('')}</nav><nav class="seg" aria-label="${label[sub]}"><a href="${path}" class="${bare ? '' : 'on'}"${bare ? '' : ' aria-current="page"'}>${t('all')}<b>${list.length}</b></a><a href="${path}/untagged" class="${bare ? 'on' : ''}"${bare ? ' aria-current="page"' : ''}>${t('untagged')}<b>${todo.length}</b></a></nav></div>${bare ? `<p class="brawl-note">${t('untaggedText')}</p>` : ''}${filter ? '<div id="picker"></div>' : ''}<div id="grid"></div></div>`;
+    const team = clips.filter(BRAWL.combo), todo = team.filter(c => !BRAWL.done(c)), path = '#/brawlhalla', open = p[0] === 'combos' ? p.slice(1) : p, bare = open[0] === 'untagged';
+    main.innerHTML = `<div class="brawl"><div class="brawl-head"><h1>${t('brawl')}</h1><nav class="seg" aria-label="${t('brawl')}"><a href="${path}" class="${bare ? '' : 'on'}"${bare ? '' : ' aria-current="page"'}>${t('all')}<b>${team.length}</b></a><a href="${path}/untagged" class="${bare ? 'on' : ''}"${bare ? ' aria-current="page"' : ''}>${t('untagged')}<b>${todo.length}</b></a></nav></div>${bare ? `<p class="brawl-note">${t('untaggedText')}</p>` : '<div id="picker"></div>'}<div id="grid"></div></div>`;
     const grid = main.querySelector('#grid');
-    if (!filter) {
+    if (bare) {
       const draw = () => {
-        const now = (bare ? todo : list).map(c => clips.find(x => x.id === c.id));
+        const now = todo.map(c => clips.find(x => x.id === c.id));
         if (now.length) fill(grid, now);
-        else grid.innerHTML = empty(t(bare ? 'untaggedNone' : 'brawlClipsNone'), t(bare ? 'untaggedNoneText' : 'brawlClipsNoneText'), '');
+        else grid.innerHTML = empty(t('untaggedNone'), t('untaggedNoneText'), '');
       };
       pictures(grid, draw);
       draw();
-      return bare ? t('untagged') : label[sub];
+      return t('untagged');
     }
 
     let picks = [];
@@ -123,29 +116,34 @@
       else { picks = [...others(x), x]; kind = x.weapons ? 'legends' : 'weapons'; }
       here = [path, ...picks.map(y => y.id)].join('/');
       history.pushState(null, '', here);
-      document.title = `${picks.map(y => y.name).join(' + ') || label[sub]} | Framepeg`;
+      document.title = `${picks.map(y => y.name).join(' + ') || t('brawl')} | Framepeg`;
       draw();
       if (!b.isConnected) { const again = picker.querySelector(`.icon[data-id="${x.id}"]`); (folded ? fold : again).focus({ preventScroll: true }); }
       results();
     };
     draw();
     results();
-    return picks.map(x => x.name).join(' + ') || label[sub];
+    return picks.map(x => x.name).join(' + ') || t('brawl');
   }
 
   function homeView() {
+    const own = clips.filter(c => !BRAWL.combo(c));
     if (!clips.length) {
       main.innerHTML = empty(t('noClips'), t(state.admin ? 'noClipsAdmin' : state.setup ? 'noClipsSetup' : 'noClipsText'), state.admin ? `<a class="btn btn-primary btn-lg" href="#/new">${ic('add')}${t('addClip')}</a>` : state.setup ? `<button class="btn btn-primary btn-lg" id="setup">${t('setupTitle')}</button>` : '');
       const b = main.querySelector('#setup');
       if (b) b.onclick = signIn;
       return;
     }
-    const tags = counts(clips.flatMap(c => c.tags));
+    if (!own.length) {
+      main.innerHTML = empty(t('noClips'), t('noOthersText'), `<a class="btn btn-primary btn-lg" href="#/brawlhalla">${ic('swords')}${t('brawl')}</a>`);
+      return;
+    }
+    const tags = counts(own.flatMap(c => c.tags));
     main.innerHTML = `<div class="filters"><label class="search">${ic('search')}<input class="input" type="search" id="q" value="${esc(search)}" placeholder="${t('search')}" aria-label="${t('search')}"></label><div class="tags" id="tags"></div></div><div id="grid"></div>`;
     const list = main.querySelector('#tags'), grid = main.querySelector('#grid');
     const draw = () => {
       const has = (c, x) => c.tags.some(y => y.toLowerCase() === x.toLowerCase()), on = x => picked.some(y => y.toLowerCase() === x.toLowerCase());
-      const base = clips.filter(c => picked.every(x => has(c, x)));
+      const base = own.filter(c => picked.every(x => has(c, x)));
       list.innerHTML = tags.length ? `<button class="tag${picked.length ? '' : ' on'}" aria-pressed="${!picked.length}" data-t="">${t('all')}</button>` + tags.map(x => `<button class="tag${on(x) ? ' on' : ''}" aria-pressed="${on(x)}" data-t="${esc(x)}" ${on(x) || base.some(c => has(c, x)) ? '' : 'disabled'}>${esc(x)}${on(x) ? ic('close') : ''}</button>`).join('') : '';
       const words = search.toLowerCase().split(/\s+/).filter(Boolean);
       const found = base.filter(c => words.every(w => [c.title, ...c.tags, ...c.marks.map(m => m.name)].join('\n').toLowerCase().includes(w)));
@@ -184,6 +182,7 @@
 
   async function route() {
     const mine = ++serial;
+    if (/^#\/brawlhalla\/clips/.test(location.hash)) history.replaceState(null, '', '#/');
     if (leave) { leave(); leave = null; }
     const p = location.hash.replace(/^#\/?/, '').split('/');
     let name = 'Framepeg';
@@ -198,10 +197,12 @@
     } else if (p[0] === 'new') { showNav('new'); edit(null); }
     else if (p[0] === 'brawlhalla') {
       showNav('brawl');
-      name = `${brawlView(p.slice(1).filter(Boolean)) || 'Brawlhalla'} | Framepeg`;
+      name = `${brawlView(p.slice(1).filter(Boolean))} | Framepeg`;
     } else if (p[0] === 'settings') { showNav('settings'); settingsView(); }
     else {
       try { picked = p[0] === 'tag' ? p.slice(1).filter(Boolean).map(decodeURIComponent) : []; } catch (e) { picked = []; }
+      const all = c => picked.every(x => c.tags.some(y => y.toLowerCase() === x.toLowerCase())), moved = picked.length && !clips.some(c => !BRAWL.combo(c) && all(c)) && clips.find(all);
+      if (moved) { history.replaceState(null, '', BRAWL.link(moved, picked)); return route(); }
       showNav('home');
       homeView();
     }
@@ -221,7 +222,7 @@
       dirty: v => { dirty = v; },
       login: async () => { state = await api('GET', '/api/state'); if (await login()) { state.admin = true; UI.toast(t('signedIn')); } },
       saved: async c => { clips = clip ? clips.map(x => x.id === c.id ? c : x) : [c, ...clips]; UI.toast(t('saved')); go(`#/clip/${c.id}`); },
-      deleted: () => { clips = clips.filter(x => x.id !== clip.id); UI.toast(t('deleted')); go('#/'); }
+      deleted: () => { clips = clips.filter(x => x.id !== clip.id); UI.toast(t('deleted')); go(BRAWL.combo(clip) ? '#/brawlhalla' : '#/'); }
     });
   }
 
