@@ -137,7 +137,7 @@ const server = http.createServer(async (req, res) => {
     const data = await fs.promises.readFile(file).catch(() => { throw fail(404, 'missing'); });
     const tag = `W/"${crypto.createHash('sha1').update(data).digest('hex').slice(0, 16)}"`;
     if (req.headers['if-none-match'] === tag) { res.writeHead(304, { ETag: tag, 'Cache-Control': 'no-cache' }); return res.end(); }
-    res.writeHead(200, { ETag: tag, 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, { ETag: tag, 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': url.startsWith('/assets/brawlhalla/') ? 'public, max-age=86400' : 'no-cache' });
     res.end(data);
   } catch (e) {
     if (!e.status) log('error', e.stack || String(e));

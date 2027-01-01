@@ -8,36 +8,50 @@ window.BRAWL = (() => {
   for (const x of legends) x.weapons = (arms[x.id] || '').split(' ').filter(Boolean);
   const gold = new Set(weapons.map(x => x.id).filter(x => x !== 'unarmed'));
   const groups = [['weapons', weapons], ['legends', legends]], all = [...weapons, ...legends];
-  const is = (tag, x) => plain(tag) === x.id || plain(tag) === plain(x.name);
+  const keys = new Map(), known = new Map();
+  for (const x of all) for (const k of [x.id, plain(x.name)]) keys.set(k, x);
+  const key = tag => { if (!known.has(tag)) known.set(tag, plain(tag)); return known.get(tag); };
+  const item = tag => keys.get(key(tag));
+  const is = (tag, x) => item(tag) === x;
   const moves = ['NLight', 'SLight', 'DLight', 'NAir', 'SAir', 'DAir', 'Recovery', 'Ground Pound', 'NSig', 'SSig', 'DSig'], before = ['GC', 'Jump into'];
   const used = (c, i) => c.players && c.players[i] ? c.players[i].weapons : [];
-  const tagged = (c, items) => items.filter(x => c.tags.some(y => is(y, x))).sort((a, b) => c.tags.findIndex(y => is(y, a)) - c.tags.findIndex(y => is(y, b)));
+  const tagged = (c, legend) => [...new Set(c.tags.map(item))].filter(x => x && !x.weapons === !legend);
   const sides = c => {
-    const own = tagged(c, legends), arm = tagged(c, weapons).map(x => [x.id]);
+    const own = tagged(c, true), arm = tagged(c, false).map(x => [x.id]);
     if (!own.length && used(c, 0).length && used(c, 1).length) return [used(c, 0), used(c, 1)];
     const all = [...own.map(x => x.id), ...arm];
     return all.length === 1 ? [all[0], all[0]] : all;
+  };
+  const facts = new WeakMap();
+  const fact = c => {
+    if (!facts.has(c)) facts.set(c, { sides: sides(c), holds: new Set([...tagged(c, false).map(x => x.id), ...used(c, 0), ...used(c, 1)]) });
+    return facts.get(c);
   };
   const plays = (x, side) => {
     if (typeof side === 'string') return side === x.id;
     const list = side.filter(w => w !== 'unarmed');
     return list.length > 0 && list.every(w => x.weapons.includes(w));
   };
-  const holds = (c, x) => c.tags.some(y => is(y, x)) || [0, 1].some(i => used(c, i).includes(x.id));
   const fits = (c, picks) => {
     if (!picks.length) return true;
-    if (!picks[0].weapons) return picks.every(x => holds(c, x));
-    const s = sides(c), [a, b] = picks;
+    if (!picks[0].weapons) return picks.every(x => fact(c).holds.has(x.id));
+    const s = fact(c).sides, [a, b] = picks;
     if (!b) return s.some(y => plays(a, y));
     return s.length === 2 && (plays(a, s[0]) && plays(b, s[1]) || plays(a, s[1]) && plays(b, s[0]));
   };
   const duo = c => {
-    const list = used(c, 0).length && used(c, 1).length ? [used(c, 0)[0], used(c, 1)[0]] : tagged(c, weapons).map(x => x.id);
-    const two = list.length === 1 && !tagged(c, legends).length ? [list[0], list[0]] : list;
+    const list = used(c, 0).length && used(c, 1).length ? [used(c, 0)[0], used(c, 1)[0]] : tagged(c, false).map(x => x.id);
+    const two = list.length === 1 && !tagged(c, true).length ? [list[0], list[0]] : list;
     return two.length === 2 && two.every(x => gold.has(x)) ? two : null;
   };
   return {
     groups, fits, duo,
+    about: c => c.tags.some(x => key(x) === 'brawlhalla'),
+    team: c => c.tags.some(x => ['team-combo', 'team-combos'].includes(key(x))),
+    done(c) {
+      const full = [0, 1].filter(i => used(c, i).length && c.marks.some(m => m.player === i + 1)).length;
+      return full >= (this.team(c) ? 2 : 1);
+    },
     art: c => `<div class="pic art">${duo(c).map(x => `<span><img src="assets/brawlhalla/goldforged/${x}.png" alt="" loading="lazy" data-w="${x}"></span>`).join('')}</div>`,
     weapons, moves, before,
     weapon: id => weapons.find(x => x.id === id),

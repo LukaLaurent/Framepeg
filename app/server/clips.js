@@ -60,7 +60,7 @@ function clean(body) {
   }
   const duration = Number(body.duration);
   if (src.type === 'youtube' && body.tall === true) src.tall = true;
-  return { title, tags, text: text(body.text, 3000), src, marks, players, from, to, crop, duration: duration > 0 && duration < 360000 ? Math.round(duration * 100) / 100 : 0 };
+  return { title, tags, text: text(body.text, 3000), src, marks, players, from, to, crop, silent: body.silent === true, duration: duration > 0 && duration < 360000 ? Math.round(duration * 100) / 100 : 0 };
 }
 
 module.exports = dir => {

@@ -6,13 +6,13 @@ window.Stage = (() => {
 
   return (root, src, opts) => {
     const base = opts.from || 0;
-    let marks = [], loop = false, muted = false, active = null, dead = false, raf = 0, ready = false, stopped = false, duration = opts.duration || 0, tall = !!src.tall, crop = opts.crop || null, range = opts.range || null;
+    let marks = [], loop = false, muted = false, silent = !!opts.silent, active = null, dead = false, raf = 0, ready = false, stopped = false, duration = opts.duration || 0, tall = !!src.tall, crop = opts.crop || null, range = opts.range || null;
     const btn = (cls, icon, label, extra = '') => `<button type="button" class="btn btn-outline btn-icon ${cls}" title="${t(label)}" aria-label="${t(label)}" ${extra}>${icon ? ic(icon) : ''}</button>`;
     root.innerHTML = `<div class="screen"><div class="video"></div><div class="layer"></div>${opts.edit ? `<div class="cropper" hidden><div class="rect" tabindex="0" aria-label="${t('zoom')}">${['nw', 'ne', 'sw', 'se'].map(c => `<i data-c="${c}"></i>`).join('')}</div></div>` : ''}<div class="cover"><span class="spin"></span><span>${t('loading')}</span></div></div>
 <div class="track"><div class="pins"></div><div class="lanes"></div>${range ? '<div class="off a"></div><div class="off b"></div>' : ''}<i class="head"></i>${range ? `<button type="button" class="grip a" data-g="from" title="${t('clipStart')}" aria-label="${t('clipStart')}"></button><button type="button" class="grip b" data-g="to" title="${t('clipEnd')}" aria-label="${t('clipEnd')}"></button>` : ''}</div>
 <div class="bar"><div class="steps">${btn('', 'chevron_left', 'frameBack', 'data-s="-1"')}${btn('', '', 'play', 'data-s="0"')}${btn('', 'chevron_right', 'frameNext', 'data-s="1"')}<span class="clock"></span></div>
 <div class="speed"><label>${ic('speed')}<span>${t('speed')}</span><input type="range" class="slider" id="speed" step="0.05" value="1"></label><button type="button" class="btn btn-outline rate" title="${t('normal')}" aria-label="${t('normal')}">1x</button></div>
-<div class="steps">${opts.edit ? '' : btn('loop', 'repeat', 'loop', 'aria-pressed="false"')}${btn('mute', '', 'mute')}<input type="range" class="slider vol" min="0" max="1" step="0.05" aria-label="${t('volume')}">${document.fullscreenEnabled ? btn('full', 'fullscreen', 'fullscreen') : ''}</div></div>`;
+<div class="steps">${opts.edit ? '' : btn('loop', 'repeat', 'loop', 'aria-pressed="false"')}<span class="loud"${silent ? ' hidden' : ''}>${btn('mute', '', 'mute')}<input type="range" class="slider vol" min="0" max="1" step="0.05" aria-label="${t('volume')}"></span>${document.fullscreenEnabled ? btn('full', 'fullscreen', 'fullscreen') : ''}</div></div>`;
     const q = s => root.querySelector(s);
     const screen = q('.screen'), video = q('.video'), layer = q('.layer'), cover = q('.cover'), track = q('.track'), head = q('.head'), clock = q('.clock'), speed = q('#speed'), vol = q('.vol'), rate = q('.rate'), loopBtn = q('.loop'), muteBtn = q('.mute'), fullBtn = q('.full'), playBtn = q('[data-s="0"]'), cropper = q('.cropper'), rect = q('.rect');
     const end = () => opts.to == null ? duration : Math.min(opts.to, duration || opts.to);
@@ -39,7 +39,7 @@ window.Stage = (() => {
       muteBtn.innerHTML = ic(muted ? 'volume_off' : 'volume_up');
       muteBtn.title = t(muted ? 'unmute' : 'mute');
       muteBtn.setAttribute('aria-label', muteBtn.title);
-      player.volume(muted ? 0 : loud);
+      player.volume(muted || silent ? 0 : loud);
     };
     const shape = () => {
       const c = !opts.edit && crop || { x: 0, y: 0, w: 1, h: 1 };
@@ -124,6 +124,7 @@ window.Stage = (() => {
       now,
       setMarks(list) { marks = [...list].sort((a, b) => a.start - b.start); draw(); },
       setRange(r) { range = r; draw(); },
+      setSilent(v) { silent = v; q('.loud').hidden = v; showVolume(); },
       setCrop(c) { crop = c; shape(); },
       seek,
       go(m) {
@@ -283,7 +284,7 @@ window.watchView = (root, clip, markId, admin) => {
   const until = m => { const next = m.player && moves.find(x => x.player === m.player && x.start > m.start); return Math.min(m.start + 1, next ? next.start : Infinity) - 0.05; };
   let lit = '';
   const stage = Stage(root.querySelector('.stage'), clip.src, {
-    duration: clip.duration, from: base, to: clip.to, crop: clip.crop, full: root.querySelector('.duo'),
+    duration: clip.duration, from: base, to: clip.to, crop: clip.crop, silent: clip.silent, full: root.querySelector('.duo'),
     at: first ? first.start : undefined,
     pick: m => pick(m),
     tick(now) {

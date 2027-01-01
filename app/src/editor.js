@@ -2,7 +2,7 @@ window.editorView = (root, clip, ctx) => {
   const { t, ic, esc, fmt } = UI;
   let src = clip ? clip.src : null, link = clip ? (src.type === 'youtube' ? `https://www.youtube.com/${src.tall ? 'shorts/' : 'watch?v='}${src.id}` : src.url) : '';
   let tags = clip ? [...clip.tags] : [], marks = clip ? clip.marks.map(m => ({ ...m })) : [], stage = null, open = null, tall = !!(src && src.tall), known = clip ? clip.duration : 0, gone = false;
-  let range = { from: clip && clip.from || 0, to: clip && clip.to != null ? clip.to : null }, crop = clip && clip.crop ? { ...clip.crop } : null, cover = clip && clip.cover || null;
+  let range = { from: clip && clip.from || 0, to: clip && clip.to != null ? clip.to : null }, crop = clip && clip.crop ? { ...clip.crop } : null, cover = clip && clip.cover || null, silent = !!(clip && clip.silent);
   let players = UI.players(clip), using = players.map(p => p.weapons[0] || null), before = ['', ''];
   const id = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), b => b.toString(16).padStart(2, '0')).join('');
   root.classList.add('wide');
@@ -10,7 +10,8 @@ window.editorView = (root, clip, ctx) => {
 <label class="field"><span>${t('link')}</span><div class="row nowrap"><input class="input" id="link" type="url" inputmode="url" autocomplete="off" value="${esc(link)}" placeholder="https://www.youtube.com/watch?v=..."><button type="button" class="btn btn-secondary" id="load">${t('load')}</button></div><small>${t('linkHint')}</small></label>
 <div id="rest" ${src ? '' : 'hidden'}><div class="plays"><div class="stage"></div>${[1, 2].map(n => `<section class="card side" data-p="${n}"><h3>${t('player', { x: n })}</h3><div class="using"></div><div class="icongrid weapons" hidden>${BRAWL.weapons.map(x => `<button type="button" class="icon" data-w="${x.id}">${BRAWL.face(x)}</button>`).join('')}</div><div class="tools palette"></div><div class="list"></div></section>`).join('')}</div><p class="hint">${ic('swords')}<span>${t('playersHint')}</span></p>
 <section class="card cut"><div class="cutrow"><h2>${ic('content_cut')}${t('part')}</h2><div class="cuttimes"><div class="time"><span>${t('start')}</span><input class="input" data-r="from" aria-label="${t('clipStart')}"><button type="button" class="btn btn-ghost btn-icon" data-n="from" title="${t('useNow')}" aria-label="${t('useNow')}">${ic('my_location')}</button></div><div class="time"><span>${t('end')}</span><input class="input" data-r="to" aria-label="${t('clipEnd')}"><button type="button" class="btn btn-ghost btn-icon" data-n="to" title="${t('useNow')}" aria-label="${t('useNow')}">${ic('my_location')}</button></div></div><button type="button" class="btn btn-ghost" id="whole">${t('whole')}</button></div>
-<div class="cutrow"><h2>${ic('crop')}${t('zoom')}</h2><small class="grow" id="zoomtext"></small><button type="button" class="btn btn-outline" id="zoom"></button></div></section>
+<div class="cutrow"><h2>${ic('crop')}${t('zoom')}</h2><small class="grow" id="zoomtext"></small><button type="button" class="btn btn-outline" id="zoom"></button></div>
+<div class="cutrow"><h2 id="soundicon"></h2><small class="grow" id="soundtext"></small><button type="button" class="btn btn-outline" id="sound"></button></div></section>
 <section class="card marker"><div class="row"><button type="button" class="btn btn-primary" id="moment">${ic('add_location_alt')}${t('addMoment')}</button><button type="button" class="btn btn-secondary" id="segment"></button><button type="button" class="btn btn-ghost" id="nosegment" hidden>${t('cancelSegment')}</button><span class="since" role="status"></span></div><div id="rows"></div></section>
 <section class="card form"><label class="field"><span>${t('title')}</span><input class="input" id="title" maxlength="120" value="${esc(clip ? clip.title : '')}"></label>
 <div class="field"><label for="tag">${t('tags')}</label><div class="tagbox" id="tagbox"></div><div class="tags" id="suggest"></div><button type="button" class="btn btn-outline btn-sm brawl-open" id="brawl" aria-expanded="false" aria-controls="brawlbox">${ic('swords')}${t('brawlPick')}</button><div class="brawlbox" id="brawlbox" hidden></div></div>
@@ -174,6 +175,12 @@ ${clip ? `<div class="row"><button type="button" class="btn btn-danger" id="del"
     q('#zoom').textContent = t(crop ? 'fullPicture' : 'zoomIn');
     q('#zoomtext').textContent = t(crop ? 'zoomHint' : 'zoomOff');
   }
+  function showSound() {
+    q('#soundicon').innerHTML = ic(silent ? 'volume_off' : 'volume_up') + t('sound');
+    q('#soundtext').textContent = t(silent ? 'soundOff' : 'soundOn');
+    q('#sound').textContent = t(silent ? 'keepSound' : 'cutSound');
+  }
+  q('#sound').onclick = () => { silent = !silent; dirty(); stage.setSilent(silent); showSound(); };
   cut.addEventListener('input', e => e.target.classList.remove('wrong'));
   cut.addEventListener('change', e => {
     const k = e.target.dataset.r, v = UI.parse(e.target.value, stage.duration());
@@ -246,9 +253,10 @@ ${clip ? `<div class="row"><button type="button" class="btn btn-danger" id="del"
 
   function show() {
     if (stage) stage.destroy();
-    stage = Stage(q('.stage'), src, { edit: true, duration: known, range, crop, at: range.from, onRange: r => { range = r; dirty(); showRange(); }, onCrop: c => { crop = c; dirty(); showCover(); }, ready: x => { if (x) tall = true; showRange(); showCover(); } });
+    stage = Stage(q('.stage'), src, { edit: true, duration: known, range, crop, silent, at: range.from, onRange: r => { range = r; dirty(); showRange(); }, onCrop: c => { crop = c; dirty(); showCover(); }, ready: x => { if (x) tall = true; showRange(); showCover(); } });
     showRange();
     showZoom();
+    showSound();
     showCover();
     stage.setMarks(marks);
   }
@@ -281,7 +289,7 @@ ${clip ? `<div class="row"><button type="button" class="btn btn-danger" id="del"
         if (!r.ok) throw { code: 'net' };
         picture = { image: await dataUrl(await r.blob()) };
       }
-      const title = q('#title').value.trim(), all = { framepeg: 1, link, tall, title, tags, text: text.value, from: range.from, to: range.to, crop, duration: length(), marks: marks.map(({ name, start, end, player, weapon }) => player ? { name, start, end, player, weapon } : { name, start, end }), players, picture };
+      const title = q('#title').value.trim(), all = { framepeg: 1, link, tall, title, tags, text: text.value, from: range.from, to: range.to, crop, silent, duration: length(), marks: marks.map(({ name, start, end, player, weapon }) => player ? { name, start, end, player, weapon } : { name, start, end }), players, picture };
       const a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' }));
       a.href = url;
       a.download = `${title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'clip'}.framepeg.json`;
@@ -299,7 +307,7 @@ ${clip ? `<div class="row"><button type="button" class="btn btn-danger" id="del"
     const num = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 360000, str = (v, n) => String(v == null ? '' : v).slice(0, n), list = v => Array.isArray(v) ? v : [];
     const c = f.crop, p = f.picture, from = num(f.from) ? f.from : 0;
     return {
-      link: f.link, tall: f.tall === true, title: str(f.title, 120), text: str(f.text, 3000), from, to: num(f.to) && f.to - from >= 0.1 ? f.to : null, duration: num(f.duration) ? f.duration : 0,
+      link: f.link, tall: f.tall === true, silent: f.silent === true, title: str(f.title, 120), text: str(f.text, 3000), from, to: num(f.to) && f.to - from >= 0.1 ? f.to : null, duration: num(f.duration) ? f.duration : 0,
       tags: list(f.tags).map(x => str(x, 30).trim()).filter(Boolean).slice(0, 20),
       marks: list(f.marks).slice(0, 300).filter(m => m && num(m.start) && (m.end == null || num(m.end) && m.end > m.start)).map(m => ({ id: id(), name: str(m.name, 60), start: m.start, end: m.end == null ? null : m.end, ...(m.player === 1 || m.player === 2 ? { end: null, player: m.player, weapon: BRAWL.weapon(m.weapon) ? m.weapon : null } : {}) })),
       players: [0, 1].map(i => ({ weapons: [...new Set(list(list(f.players)[i] && f.players[i].weapons))].filter(w => BRAWL.weapon(w)) })),
@@ -319,7 +327,7 @@ ${clip ? `<div class="row"><button type="button" class="btn btn-danger" id="del"
       const r = await UI.api('POST', '/api/lookup', { link: x.link });
       if (gone) return;
       src = r.src; link = x.link; tall = !!src.tall || x.tall; known = x.duration; open = null;
-      ({ tags, marks, players, crop, cover } = x);
+      ({ tags, marks, players, crop, cover, silent } = x);
       using = players.map(p => p.weapons[0] || null);
       before = ['', ''];
       range = { from: x.from, to: x.to };
@@ -358,7 +366,7 @@ ${clip ? `<div class="row"><button type="button" class="btn btn-danger" id="del"
     save.disabled = true;
     save.textContent = t('saving');
     try {
-      const saved = await UI.api(clip ? 'PUT' : 'POST', '/api/clips' + (clip ? `/${clip.id}` : ''), { link, tall, title: q('#title').value, text: q('#text').value, tags, marks, players, from: range.from, to: range.to, crop, cover, duration: length() });
+      const saved = await UI.api(clip ? 'PUT' : 'POST', '/api/clips' + (clip ? `/${clip.id}` : ''), { link, tall, title: q('#title').value, text: q('#text').value, tags, marks, players, from: range.from, to: range.to, crop, cover, silent, duration: length() });
       ctx.dirty(false);
       ctx.saved(saved);
     } catch (x) {
