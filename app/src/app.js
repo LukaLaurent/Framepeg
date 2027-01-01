@@ -236,5 +236,8 @@
   });
   window.addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
 
-  refresh().then(route, () => { showNav(''); main.innerHTML = empty(t('e_net'), '', ''); });
+  refresh().then(() => {
+    if (/^#?\/?$/.test(location.hash) && clips.length && clips.every(BRAWL.combo)) history.replaceState(null, '', '#/brawlhalla');
+    return route();
+  }, () => { showNav(''); main.innerHTML = empty(t('e_net'), '', ''); });
 })();
