@@ -164,10 +164,10 @@ ${clip ? `<div class="row"><button type="button" class="btn btn-danger" id="del"
   const length = () => { const d = stage.duration(); return known && (!d || d === Math.ceil(known)) ? known : d; };
   function showCover() {
     q('#cover').classList.toggle('tall', tall);
-    q('#cover').innerHTML = UI.thumb({ src: { ...src, tall }, from: range.from, crop, cover });
+    q('#cover').innerHTML = UI.thumb({ src: { ...src, tall }, from: range.from, crop, cover, tags, players });
   }
   q('#repic').onclick = async () => {
-    const r = await UI.picture({ src: { ...src, tall }, from: range.from, to: range.to, duration: length(), crop, cover }, async c => ({ c }));
+    const r = await UI.picture({ src: { ...src, tall }, from: range.from, to: range.to, duration: length(), crop, cover, tags, players }, async c => ({ c }));
     if (r && !gone) { cover = r.c; dirty(); showCover(); }
   };
   function showZoom() {
@@ -259,7 +259,7 @@ ${clip ? `<div class="row"><button type="button" class="btn btn-danger" id="del"
     try {
       const r = await UI.api('POST', '/api/lookup', { link: q('#link').value });
       if (gone) return;
-      src = r.src; link = q('#link').value; tall = !!src.tall; known = 0; open = null; range = { from: 0, to: null }; crop = null; if (cover && !cover.pic && !cover.image) cover = null;
+      src = r.src; link = q('#link').value; tall = !!src.tall; known = 0; open = null; range = { from: 0, to: null }; crop = null; if (cover && !cover.pic && !cover.image && !cover.art) cover = null;
       if (!q('#title').value.trim()) q('#title').value = r.title.slice(0, 120);
       q('#rest').hidden = q('#save').hidden = q('#export').hidden = false;
       dirty();
@@ -304,7 +304,7 @@ ${clip ? `<div class="row"><button type="button" class="btn btn-danger" id="del"
       marks: list(f.marks).slice(0, 300).filter(m => m && num(m.start) && (m.end == null || num(m.end) && m.end > m.start)).map(m => ({ id: id(), name: str(m.name, 60), start: m.start, end: m.end == null ? null : m.end, ...(m.player === 1 || m.player === 2 ? { end: null, player: m.player, weapon: BRAWL.weapon(m.weapon) ? m.weapon : null } : {}) })),
       players: [0, 1].map(i => ({ weapons: [...new Set(list(list(f.players)[i] && f.players[i].weapons))].filter(w => BRAWL.weapon(w)) })),
       crop: c && [c.x, c.y, c.w, c.h].every(num) && c.w >= 0.05 && c.h >= 0.05 && c.x + c.w <= 1.001 && c.y + c.h <= 1.001 ? { x: c.x, y: c.y, w: c.w, h: c.h } : null,
-      cover: !p ? null : typeof p.image === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(p.image) && p.image.length < 540000 ? { image: p.image } : [1, 2, 3].includes(p.n) ? { n: p.n } : num(p.t) ? { t: p.t } : null
+      cover: !p ? null : p.art === true ? { art: true } : typeof p.image === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(p.image) && p.image.length < 540000 ? { image: p.image } : [1, 2, 3].includes(p.n) ? { n: p.n } : num(p.t) ? { t: p.t } : null
     };
   }
   q('#import').onclick = () => q('#file').click();

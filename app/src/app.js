@@ -1,7 +1,7 @@
 (() => {
   const { t, ic, esc, api } = UI;
   const main = document.querySelector('#main'), nav = document.querySelector('#nav');
-  let state = { admin: false, ready: true, setup: false }, clips = [], leave = null, dirty = false, here = location.hash, search = '', picked = [], serial = 0;
+  let state = { admin: false, ready: true, setup: false }, clips = [], leave = null, dirty = false, here = location.hash, search = '', picked = [], folded = false, serial = 0;
   const go = h => { if (location.hash === h) route(); else location.hash = h; };
   const refresh = async () => { [state, clips] = await Promise.all([api('GET', '/api/state'), api('GET', '/api/clips')]); };
   const counts = list => {
@@ -49,23 +49,56 @@
     };
   };
 
-  function brawlView(x) {
-    const related = y => clips.filter(c => BRAWL.match(c.tags, y));
-    if (!x) {
-      main.innerHTML = `<div class="brawl"><div class="brawl-head"><h1>${t('brawl')}</h1><p>${t('brawlText')}</p></div>${BRAWL.icons(y => {
-        const n = related(y).length;
-        return `<a class="icon" href="#/brawlhalla/${y.id}">${BRAWL.face(y)}${n ? `<b class="count" title="${t('clipCount', { x: n })}" aria-label="${t('clipCount', { x: n })}">${n}</b>` : ''}</a>`;
-      })}</div>`;
-      return;
-    }
-    main.innerHTML = `<div class="brawl"><a class="btn btn-ghost brawl-back" href="#/brawlhalla">${ic('chevron_left')}${t('brawlAll')}</a><div class="brawl-pick"><img src="${x.img}" alt="" width="88" height="88"><div><h1>${esc(x.name)}</h1><p>${t('clipCount', { x: related(x).length })}</p></div></div><div id="grid"></div></div>`;
-    const grid = main.querySelector('#grid');
-    const draw = () => {
-      const found = related(x);
-      grid.innerHTML = found.length ? `<div class="grid">${found.map(card).join('')}</div>` : empty(t('brawlNone', { x: esc(x.name) }), t(state.admin ? 'brawlNoneAdmin' : 'brawlNoneText', { x: esc(x.name) }), '');
+  function brawlView(ids) {
+    let picks = [];
+    for (const x of ids.map(BRAWL.find)) if (x && picks.length < 2 && !picks.includes(x) && (!picks[0] || !picks[0].weapons === !x.weapons)) picks.push(x);
+    let kind = picks[0] && picks[0].weapons ? 'legends' : 'weapons';
+    const found = list => clips.filter(c => BRAWL.fits(c, list));
+    const others = x => picks.filter(y => y !== x && !y.weapons === !x.weapons).slice(0, 1);
+    const tile = x => {
+      const on = picks.includes(x), n = on ? 0 : found([...others(x), x]).length;
+      return `<button type="button" class="icon${on ? ' on' : ''}" data-id="${x.id}" aria-pressed="${on}" title="${esc(x.name)}"${n ? ` aria-label="${esc(x.name)}, ${t('clipCount', { x: n })}"` : ''}>${BRAWL.face(x)}${n ? `<b class="count">${n}</b>` : ''}</button>`;
     };
-    pictures(grid, draw);
+    const names = () => picks.map(x => esc(x.name)).join(' + ');
+    main.innerHTML = `<div class="brawl"><div class="brawl-head"><h1>${t('brawl')}</h1><p>${t('brawlText')}</p></div><div id="picker"></div><div id="grid"></div></div>`;
+    const picker = main.querySelector('#picker'), grid = main.querySelector('#grid');
+    const results = () => {
+      if (!picks.length) { grid.innerHTML = ''; return; }
+      const list = found(picks);
+      grid.innerHTML = list.length ? `<div class="grid">${list.map(card).join('')}</div>` : empty(t('brawlNone', { x: names() }), t('brawlNoneText'), '');
+    };
+    const draw = () => {
+      const old = picker.querySelector('.icongrid'), top = old ? old.scrollTop : 0;
+      if (!picks.length) picker.innerHTML = BRAWL.icons(tile);
+      else {
+        const items = BRAWL.groups.find(g => g[0] === kind)[1], legend = !!picks[0].weapons;
+        picker.innerHTML = `<div class="card picker"><div class="chosen">${picks.map(x => `<button type="button" class="chose" data-id="${x.id}" aria-label="${t('remove')} ${esc(x.name)}"><img src="${x.img}" alt="" width="56" height="56"><span><b>${esc(x.name)}</b>${x.weapons ? `<small>${x.weapons.map(w => BRAWL.weapon(w).name).join(', ')}</small>` : ''}</span>${ic('close')}</button>`).join('')}${picks.length < 2 ? `<span class="chose none">${ic('add')}<span>${t(legend ? 'brawlMoreLegend' : 'brawlMoreWeapon')}</span></span>` : ''}<p>${t('clipCount', { x: found(picks).length })}</p></div><div class="picktools"><div class="seg">${BRAWL.groups.map(([k]) => `<button type="button" class="${k === kind ? 'on' : ''}" aria-pressed="${k === kind}" data-kind="${k}">${t(k)}</button>`).join('')}</div><button type="button" class="btn btn-ghost" id="fold" aria-expanded="${!folded}">${t(folded ? 'showIcons' : 'hideIcons')}</button></div><div class="icongrid mini"${folded ? ' hidden' : ''}>${items.map(tile).join('')}</div></div>`;
+        picker.querySelector('.icongrid').scrollTop = top;
+      }
+      results();
+    };
+    pictures(grid, results);
+    picker.onclick = e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      let back = '#fold';
+      if (b.id === 'fold') folded = !folded;
+      else if (b.dataset.kind) { kind = b.dataset.kind; folded = false; back = `[data-kind="${kind}"]`; }
+      else {
+        const x = BRAWL.find(b.dataset.id);
+        back = `.icon[data-id="${x.id}"]`;
+        if (picks.includes(x)) picks = picks.filter(y => y !== x);
+        else { picks = [...others(x), x]; kind = x.weapons ? 'legends' : 'weapons'; }
+        here = ['#/brawlhalla', ...picks.map(y => y.id)].join('/');
+        history.pushState(null, '', here);
+        document.title = `${picks.map(y => y.name).join(' + ') || 'Brawlhalla'} | Framepeg`;
+      }
+      draw();
+      const again = picker.querySelector(back);
+      if (again) again.focus({ preventScroll: true });
+    };
     draw();
+    return picks.map(x => x.name).join(' + ');
   }
 
   function homeView() {
@@ -132,10 +165,8 @@
       else edit(clip);
     } else if (p[0] === 'new') { showNav('new'); edit(null); }
     else if (p[0] === 'brawlhalla') {
-      const x = BRAWL.find(p[1]);
       showNav('brawl');
-      brawlView(x);
-      name = `${x ? x.name : 'Brawlhalla'} | Framepeg`;
+      name = `${brawlView(p.slice(1, 3)) || 'Brawlhalla'} | Framepeg`;
     } else if (p[0] === 'settings') { showNav('settings'); settingsView(); }
     else {
       try { picked = p[0] === 'tag' ? p.slice(1).filter(Boolean).map(decodeURIComponent) : []; } catch (e) { picked = []; }

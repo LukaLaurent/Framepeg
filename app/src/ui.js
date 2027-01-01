@@ -1,5 +1,5 @@
 window.UI = (() => {
-  const UI = { version: '0.5.0' };
+  const UI = { version: '0.6.0' };
   const $ = s => document.querySelector(s);
   let prefs = {};
   try { prefs = JSON.parse(localStorage.getItem('framepeg.v1') || '{}'); } catch (e) {}
@@ -73,6 +73,7 @@ window.UI = (() => {
   UI.thumb = c => {
     const own = c.cover && (c.cover.image || c.cover.pic && `/pics/${c.cover.pic}`);
     if (own) return `<div class="pic"><img src="${esc(own)}" alt="" loading="lazy"></div>`;
+    if (c.cover && c.cover.art && BRAWL.duo(c)) return BRAWL.art(c);
     const r = c.src.tall ? null : c.crop, z = r ? 1 / Math.min(r.w, r.h) : 1, at = c.cover && c.cover.t !== undefined ? c.cover.t : (c.from || 0) + 0.5;
     const look = r ? ` style="width:${z * 100}%;height:${z * 100}%;left:${50 - (r.x + r.w / 2) * z * 100}%;top:${50 - (r.y + r.h / 2) * z * 100}%"` : '';
     return `<div class="pic"${look}>${c.src.type === 'youtube' ? `<img src="https://i.ytimg.com/vi/${c.src.id}/hq${c.cover && c.cover.n || 'default'}.jpg" alt="" loading="lazy">` : `<video src="${esc(c.src.url)}#t=${at}" preload="metadata" muted playsinline tabindex="-1"></video>`}</div>`;
@@ -95,6 +96,7 @@ window.UI = (() => {
   UI.picture = (clip, run) => new Promise(done => {
     const d = $('#ask'), from = clip.from || 0, len = (clip.to == null ? clip.duration || 0 : clip.to) - from;
     const list = clip.src.type === 'youtube' ? [null, { n: 1 }, { n: 2 }, { n: 3 }] : [null, ...(len > 1 ? [0.25, 0.5, 0.75].map(x => ({ t: Math.round((from + len * x) * 100) / 100 })) : [])];
+    if (BRAWL.duo(clip)) list.unshift({ art: true });
     const same = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || null);
     let pick = clip.cover || null, own = pick && (pick.pic || pick.image) ? pick : null, result;
     if (pick && !own && !list.some(x => same(x, pick))) list.push(pick);

@@ -67,9 +67,10 @@ module.exports = dir => {
   const file = path.join(dir, 'clips.json'), pics = path.join(dir, 'pics');
   const has = name => typeof name === 'string' && /^[0-9a-f]{20}\.jpg$/.test(name) && fs.existsSync(path.join(pics, name));
   const cover = (want, src, old) => {
-    const kept = old && old.cover && (old.cover.pic || JSON.stringify(old.src) === JSON.stringify(src)) ? old.cover : null;
+    const kept = old && old.cover && (old.cover.pic || old.cover.art || JSON.stringify(old.src) === JSON.stringify(src)) ? old.cover : null;
     if (want === undefined) return kept;
     if (!want) return null;
+    if (want.art === true) return { art: true };
     if (want.image !== undefined) {
       const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(want.image), data = m && Buffer.from(m[1], 'base64');
       if (!data || data.length > 400000 || data.readUIntBE(0, 3) !== 0xffd8ff) throw bad('picture');
