@@ -1,5 +1,5 @@
 window.UI = (() => {
-  const UI = { version: '0.4.0' };
+  const UI = { version: '0.5.0' };
   const $ = s => document.querySelector(s);
   let prefs = {};
   try { prefs = JSON.parse(localStorage.getItem('framepeg.v1') || '{}'); } catch (e) {}
@@ -160,6 +160,9 @@ window.UI = (() => {
       return `<button type="button" class="mark inline ${one ? 'moment' : 'segment'}" data-m="${m.id}" title="${UI.fmt(m.start - base)}${one ? '' : ` - ${UI.fmt(m.end - base)}`}">${UI.ic(one ? 'location_on' : 'width')}<b>${esc(m.name)}</b></button>`;
     });
   };
+
+  UI.players = clip => [0, 1].map(i => ({ weapons: [...(clip && clip.players && clip.players[i] ? clip.players[i].weapons : [])] }));
+  UI.weapon = id => { const x = BRAWL.weapon(id); return x ? `<img src="${x.img}" alt="${esc(x.name)}" width="28" height="28">` : UI.ic('location_on'); };
 
   UI.fox = () => {
     const head = 'M100 58C140 58 172 80 170 112C168 136 130 160 100 174C70 160 32 136 30 112C28 80 60 58 100 58Z';

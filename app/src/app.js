@@ -14,7 +14,7 @@
     const old = document.querySelector('#old');
     old.hidden = !state.admin || state.version === UI.version;
     old.innerHTML = old.hidden ? '' : `${ic('error')}<span>${t('outdated')}</span>`;
-    nav.innerHTML = `<a href="#/" class="${on === 'home' ? 'on' : ''}">${ic('video_library')}<span>${t('clips')}</span></a><a href="#/settings" class="${on === 'settings' ? 'on' : ''}">${ic('settings')}<span>${t('settings')}</span></a>${state.admin && on !== 'new' ? `<a class="btn btn-primary" href="#/new" aria-label="${t('addClip')}">${ic('add')}<span>${t('addClip')}</span></a>` : ''}`;
+    nav.innerHTML = `<a href="#/" class="${on === 'home' ? 'on' : ''}">${ic('video_library')}<span>${t('clips')}</span></a><a href="#/brawlhalla" class="${on === 'brawl' ? 'on' : ''}" aria-label="${t('brawl')}">${ic('swords')}<span>${t('brawl')}</span></a><a href="#/settings" class="${on === 'settings' ? 'on' : ''}">${ic('settings')}<span>${t('settings')}</span></a>${state.admin && on !== 'new' ? `<a class="btn btn-primary" href="#/new" aria-label="${t('addClip')}">${ic('add')}<span>${t('addClip')}</span></a>` : ''}`;
   }
 
   function login() {
@@ -34,6 +34,39 @@
     return `<div class="cell"><a class="clip" href="#/clip/${c.id}"><div class="thumb${c.src.tall ? ' tall' : ''}">${UI.thumb(c)}${len > 0 ? `<span class="len">${UI.short(Math.round(len))}</span>` : ''}</div><div class="meta"><h2>${esc(c.title)}</h2>${c.tags.length ? `<div class="tags">${c.tags.slice(0, 4).map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div>` : ''}</div></a>${state.admin ? `<button class="btn btn-icon repic" data-pic="${c.id}" title="${t('changePic')}" aria-label="${t('changePic')} ${esc(c.title)}">${ic('image')}</button>` : ''}</div>`;
   }
   const empty = (title, text, action) => `<div class="empty">${UI.fox()}<h1>${title}</h1><p>${text}</p>${action}</div>`;
+
+  const pictures = (grid, draw) => {
+    grid.onclick = async e => {
+      const b = e.target.closest('[data-pic]'), clip = b && clips.find(c => c.id === b.dataset.pic);
+      if (!clip) return;
+      const done = await UI.picture(clip, cover => api('PUT', `/api/clips/${clip.id}/cover`, { cover }));
+      if (!done || !grid.isConnected) return;
+      clips = clips.map(c => c.id === done.id ? done : c);
+      draw();
+      UI.toast(t('picSaved'));
+      const again = grid.querySelector(`[data-pic="${done.id}"]`);
+      if (again) again.focus();
+    };
+  };
+
+  function brawlView(x) {
+    const related = y => clips.filter(c => BRAWL.match(c.tags, y));
+    if (!x) {
+      main.innerHTML = `<div class="brawl"><div class="brawl-head"><h1>${t('brawl')}</h1><p>${t('brawlText')}</p></div>${BRAWL.icons(y => {
+        const n = related(y).length;
+        return `<a class="icon" href="#/brawlhalla/${y.id}">${BRAWL.face(y)}${n ? `<b class="count" title="${t('clipCount', { x: n })}" aria-label="${t('clipCount', { x: n })}">${n}</b>` : ''}</a>`;
+      })}</div>`;
+      return;
+    }
+    main.innerHTML = `<div class="brawl"><a class="btn btn-ghost brawl-back" href="#/brawlhalla">${ic('chevron_left')}${t('brawlAll')}</a><div class="brawl-pick"><img src="${x.img}" alt="" width="88" height="88"><div><h1>${esc(x.name)}</h1><p>${t('clipCount', { x: related(x).length })}</p></div></div><div id="grid"></div></div>`;
+    const grid = main.querySelector('#grid');
+    const draw = () => {
+      const found = related(x);
+      grid.innerHTML = found.length ? `<div class="grid">${found.map(card).join('')}</div>` : empty(t('brawlNone', { x: esc(x.name) }), t(state.admin ? 'brawlNoneAdmin' : 'brawlNoneText', { x: esc(x.name) }), '');
+    };
+    pictures(grid, draw);
+    draw();
+  }
 
   function homeView() {
     if (!clips.length) {
@@ -55,17 +88,7 @@
       const b = grid.querySelector('#clear');
       if (b) b.onclick = () => { search = ''; picked = []; here = '#/'; history.replaceState(null, '', here); homeView(); };
     };
-    grid.onclick = async e => {
-      const b = e.target.closest('[data-pic]'), clip = b && clips.find(c => c.id === b.dataset.pic);
-      if (!clip) return;
-      const done = await UI.picture(clip, cover => api('PUT', `/api/clips/${clip.id}/cover`, { cover }));
-      if (!done || !grid.isConnected) return;
-      clips = clips.map(c => c.id === done.id ? done : c);
-      draw();
-      UI.toast(t('picSaved'));
-      const again = grid.querySelector(`[data-pic="${done.id}"]`);
-      if (again) again.focus();
-    };
+    pictures(grid, draw);
     main.querySelector('#q').oninput = e => { search = e.target.value; draw(); };
     list.onclick = e => {
       const b = e.target.closest('[data-t]');
@@ -108,7 +131,12 @@
       else if (p[0] === 'clip') { leave = watchView(main, clip, p[2], state.admin); name = `${clip.title} | Framepeg`; }
       else edit(clip);
     } else if (p[0] === 'new') { showNav('new'); edit(null); }
-    else if (p[0] === 'settings') { showNav('settings'); settingsView(); }
+    else if (p[0] === 'brawlhalla') {
+      const x = BRAWL.find(p[1]);
+      showNav('brawl');
+      brawlView(x);
+      name = `${x ? x.name : 'Brawlhalla'} | Framepeg`;
+    } else if (p[0] === 'settings') { showNav('settings'); settingsView(); }
     else {
       try { picked = p[0] === 'tag' ? p.slice(1).filter(Boolean).map(decodeURIComponent) : []; } catch (e) { picked = []; }
       showNav('home');
@@ -126,7 +154,7 @@
     }
     leave = editorView(main, clip, {
       tags: counts(clips.flatMap(c => c.tags)),
-      names: counts(clips.flatMap(c => c.marks.map(m => m.name))),
+      names: counts(clips.flatMap(c => c.marks.filter(m => !m.player).map(m => m.name))),
       dirty: v => { dirty = v; },
       login: async () => { state = await api('GET', '/api/state'); if (await login()) { state.admin = true; UI.toast(t('signedIn')); } },
       saved: async c => { clips = clip ? clips.map(x => x.id === c.id ? c : x) : [c, ...clips]; UI.toast(t('saved')); go(`#/clip/${c.id}`); },

@@ -36,6 +36,7 @@ function clean(body) {
   const tags = (Array.isArray(body.tags) ? body.tags : []).map(x => text(x, 30).replace(/^#+/, '')).filter(x => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).slice(0, 20);
   const ids = new Set();
   const time = v => { const n = Math.round(Number(v) * 100) / 100; if (v === null || v === '' || !Number.isFinite(n) || n < 0 || n > 360000) throw bad('time'); return n; };
+  const slug = v => typeof v === 'string' && /^[a-z][a-z-]{1,29}$/.test(v) ? v : null;
   const marks = (Array.isArray(body.marks) ? body.marks : []).slice(0, 300).map(m => {
     const name = text(m && m.name, 60);
     if (!name) throw bad('name');
@@ -44,8 +45,11 @@ function clean(body) {
     if (end === start) throw bad('time');
     const id = typeof m.id === 'string' && /^[a-z0-9]{4,16}$/.test(m.id) && !ids.has(m.id) ? m.id : crypto.randomBytes(4).toString('hex');
     ids.add(id);
-    return { id, name, start, end };
+    const player = m.player === 1 || m.player === 2 ? m.player : 0;
+    return player ? { id, name, start, end: null, player, weapon: slug(m.weapon) } : { id, name, start, end };
   }).sort((a, b) => a.start - b.start);
+  let players = [0, 1].map(i => { const p = Array.isArray(body.players) && body.players[i], list = p && Array.isArray(p.weapons) ? p.weapons : []; return { weapons: [...new Set(list.map(slug).filter(Boolean))].slice(0, 20) }; });
+  if (!players.some(p => p.weapons.length)) players = [];
   const from = body.from == null ? 0 : time(body.from), to = body.to == null ? null : time(body.to);
   if (to !== null && to - from < 0.1) throw bad('time');
   let crop = null;
@@ -56,7 +60,7 @@ function clean(body) {
   }
   const duration = Number(body.duration);
   if (src.type === 'youtube' && body.tall === true) src.tall = true;
-  return { title, tags, text: text(body.text, 3000), src, marks, from, to, crop, duration: duration > 0 && duration < 360000 ? Math.round(duration * 100) / 100 : 0 };
+  return { title, tags, text: text(body.text, 3000), src, marks, players, from, to, crop, duration: duration > 0 && duration < 360000 ? Math.round(duration * 100) / 100 : 0 };
 }
 
 module.exports = dir => {

@@ -85,7 +85,7 @@ window.Stage = (() => {
       });
       track.style.setProperty('--lanes', Math.max(1, lanes.length));
       q('.lanes').innerHTML = len ? segs.map(({ m, i }) => `<button type="button" tabindex="-1" data-m="${m.id}" title="${esc(m.name)}" style="left:${at(m.start)}%;width:${Math.max(0, at(m.end) - at(m.start))}%;top:${i * 14}px"></button>`).join('') : '';
-      q('.pins').innerHTML = len ? marks.filter(m => m.end === null).map(m => `<button type="button" tabindex="-1" data-m="${m.id}" title="${esc(m.name)}" style="left:${at(m.start)}%"></button>`).join('') : '';
+      q('.pins').innerHTML = len ? marks.filter(m => m.end === null).map(m => `<button type="button" tabindex="-1" data-m="${m.id}" ${m.player === 2 ? 'class="two" ' : ''}title="${esc(m.player ? `${t('player', { x: m.player })}: ${m.name}` : m.name)}" style="left:${at(m.start)}%"></button>`).join('') : '';
       if (!range) return;
       const a = len ? at(range.from) : 0, b = len && range.to !== null ? at(range.to) : 100;
       q('.off.a').style.width = `${a}%`;
@@ -230,8 +230,8 @@ window.Stage = (() => {
       });
     }
 
-    const full = () => { if (document.fullscreenElement) document.exitFullscreen(); else if (document.fullscreenEnabled) root.requestFullscreen().catch(() => {}); };
-    const showFull = () => { if (fullBtn) { const on = document.fullscreenElement === root; fullBtn.innerHTML = ic(on ? 'fullscreen_exit' : 'fullscreen'); fullBtn.title = t(on ? 'fullscreenExit' : 'fullscreen'); fullBtn.setAttribute('aria-label', fullBtn.title); } };
+    const full = () => { if (document.fullscreenElement) document.exitFullscreen(); else if (document.fullscreenEnabled) (opts.full || root).requestFullscreen().catch(() => {}); };
+    const showFull = () => { if (fullBtn) { const on = document.fullscreenElement === (opts.full || root); fullBtn.innerHTML = ic(on ? 'fullscreen_exit' : 'fullscreen'); fullBtn.title = t(on ? 'fullscreenExit' : 'fullscreen'); fullBtn.setAttribute('aria-label', fullBtn.title); } };
     document.addEventListener('fullscreenchange', showFull);
     if (fullBtn) fullBtn.addEventListener('click', full);
     layer.addEventListener('click', () => stage.toggle());
@@ -272,15 +272,22 @@ window.Stage = (() => {
 
 window.watchView = (root, clip, markId, admin) => {
   const { t, ic, esc } = UI, base = clip.from || 0;
-  root.innerHTML = `<div class="watch"><div class="info"><div class="grow"><h1>${esc(clip.title)}</h1>${clip.tags.length ? `<div class="tags">${clip.tags.map(x => `<a class="tag" href="#/tag/${encodeURIComponent(x)}">${esc(x)}</a>`).join('')}</div>` : ''}</div><div class="row"><button class="btn btn-outline" id="share">${ic('link')}${t('share')}</button>${admin ? `<a class="btn btn-outline" href="#/edit/${clip.id}">${ic('edit')}${t('edit')}</a>` : ''}</div></div><div class="stage"></div>${clip.text ? `<div class="desc">${UI.rich(clip.text, clip.marks, base)}</div>` : ''}</div>`;
-  const chips = [...root.querySelectorAll('.desc .mark')], shown = clip.marks.filter(m => chips.some(c => c.dataset.m === m.id)), first = shown.find(m => m.id === markId);
+  const players = UI.players(clip), free = clip.marks.filter(m => !m.player), moves = clip.marks.filter(m => m.player), duo = moves.length || players.some(p => p.weapons.length);
+  const panel = n => {
+    const own = moves.filter(m => m.player === n), used = players[n - 1].weapons;
+    return `<section class="player p${n}" aria-label="${t('player', { x: n })}"><div class="who"><h2>${t('player', { x: n })}</h2>${used.length ? `<div class="arms">${used.map(w => { const x = BRAWL.weapon(w); return x ? `<span title="${esc(x.name)}">${UI.weapon(w)}</span>` : ''; }).join('')}</div>` : ''}</div>${own.length ? `<ol>${own.map(m => `<li><button type="button" class="mark move" data-m="${m.id}">${UI.weapon(m.weapon)}<b>${esc(m.name)}</b><span>${UI.fmt(m.start - base)}</span></button></li>`).join('')}</ol>` : ''}</section>`;
+  };
+  root.classList.toggle('wide', !!duo);
+  root.innerHTML = `<div class="watch"><div class="info"><div class="grow"><h1>${esc(clip.title)}</h1>${clip.tags.length ? `<div class="tags">${clip.tags.map(x => `<a class="tag" href="#/tag/${encodeURIComponent(x)}">${esc(x)}</a>`).join('')}</div>` : ''}</div><div class="row"><button class="btn btn-outline" id="share">${ic('link')}${t('share')}</button>${admin ? `<a class="btn btn-outline" href="#/edit/${clip.id}">${ic('edit')}${t('edit')}</a>` : ''}</div></div>${duo ? `<div class="duo"><div class="stage"></div>${panel(1)}${panel(2)}</div>` : '<div class="stage"></div>'}${clip.text ? `<div class="desc">${UI.rich(clip.text, free, base)}</div>` : ''}</div>`;
+  const chips = [...root.querySelectorAll('.desc .mark, .move')], shown = clip.marks.filter(m => chips.some(c => c.dataset.m === m.id)), first = shown.find(m => m.id === markId);
+  const until = m => { const next = m.player && moves.find(x => x.player === m.player && x.start > m.start); return Math.min(m.start + 1, next ? next.start : Infinity) - 0.05; };
   let lit = '';
   const stage = Stage(root.querySelector('.stage'), clip.src, {
-    duration: clip.duration, from: base, to: clip.to, crop: clip.crop,
+    duration: clip.duration, from: base, to: clip.to, crop: clip.crop, full: root.querySelector('.duo'),
     at: first ? first.start : undefined,
     pick: m => pick(m),
     tick(now) {
-      const on = shown.filter(m => m.end === null ? now >= m.start - 0.05 && now < m.start + 1 : now >= m.start - 0.05 && now < m.end).map(m => m.id);
+      const on = shown.filter(m => m.end === null ? now >= m.start - 0.05 && now < (m.player ? until(m) : m.start + 1) : now >= m.start - 0.05 && now < m.end).map(m => m.id);
       if (on.join() === lit) return;
       lit = on.join();
       for (const c of chips) c.classList.toggle('on', on.includes(c.dataset.m));

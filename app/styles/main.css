@@ -291,3 +291,80 @@ button.tag:disabled { opacity: .4; pointer-events: none; }
 .pick.mine:hover { border-color: var(--orange); color: var(--text); background: var(--surface-2); }
 .thumb.small { width: 176px; border-radius: var(--r-md); flex: none; }
 @media (max-width: 760px) { .picks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.brawl { display: flex; flex-direction: column; gap: 28px; }
+.brawl-head p, .brawl-pick p { color: var(--text-muted); }
+.brawl-head h1 { font-size: 26px; margin-bottom: 4px; }
+.brawl-back { align-self: flex-start; padding: 0 18px 0 10px; }
+.brawl-pick { display: flex; align-items: center; gap: 20px; }
+.brawl-pick h1 { font-size: 26px; overflow-wrap: anywhere; }
+.brawl-pick img { flex: none; }
+.icons h2 { font-size: 16px; margin-bottom: 12px; }
+.icongrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.icon { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 12px 6px 10px; border: 2px solid var(--border); border-radius: var(--r-md); background: var(--surface); font-size: 12px; font-weight: 600; line-height: 1.25; text-align: center; transition: border-color var(--dur), background var(--dur); }
+.icon:hover { border-color: var(--orange); }
+.icon.on { border-color: var(--orange); background: var(--orange-soft); }
+.icon span { max-width: 100%; }
+.count { position: absolute; top: 6px; right: 6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: var(--r-full); background: var(--orange); color: var(--on-orange); line-height: 22px; }
+.brawl-open { align-self: flex-start; margin-top: 4px; }
+.brawlbox { display: flex; flex-direction: column; gap: 20px; max-height: 440px; overflow: auto; padding: 16px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
+.brawlbox[hidden] { display: none; }
+@media (max-width: 760px) { .icongrid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; } .top nav a:not(.btn) { padding: 0 10px; } }
+
+.pins .two::before { background: var(--teal); }
+.pins .two:hover::before { background: var(--teal-hover); }
+main.wide { max-width: 1680px; }
+.wide .watch { max-width: none; }
+.duo { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr) minmax(200px, 260px); grid-template-areas: "one stage two"; gap: 24px; align-items: start; }
+.duo .stage { grid-area: stage; min-width: 0; }
+.player { min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-sm); border-top: 4px solid var(--orange); }
+.player.p1 { grid-area: one; }
+.player.p2 { grid-area: two; border-top-color: var(--teal); }
+.who { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.who h2 { font-size: 16px; }
+.arms { display: flex; flex-wrap: wrap; gap: 6px; }
+.arms img { width: 36px; height: 36px; display: block; }
+.player ol { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.move { width: 100%; padding: 6px 12px 6px 10px; }
+.move b { flex: 1; }
+.move img, .swap img, .chip img { width: 28px; height: 28px; flex: none; display: block; }
+.move .ic { color: var(--orange); }
+.p1 .move:hover, .p1 .move.on { border-color: var(--orange); }
+.p1 .move.on { background: var(--orange-soft); }
+.p2 .move:hover, .p2 .move.on { border-color: var(--teal); }
+.p2 .move.on { background: var(--teal-soft); }
+.duo:fullscreen { --room: 150px; background: var(--bg); padding: 16px 24px; overflow: auto; align-content: safe center; align-items: center; }
+.duo:fullscreen .stage { --room: 150px; }
+.wide .edit { max-width: none; }
+.wide .edit > *, .wide #rest > * { width: 100%; max-width: 1100px; margin-left: auto; margin-right: auto; }
+.wide .edit > #rest, .wide #rest > .plays { max-width: none; }
+.plays { display: grid; grid-template-columns: 340px minmax(0, 1fr) 340px; grid-template-areas: "one stage two"; gap: 20px; align-items: start; }
+.plays .stage { grid-area: stage; min-width: 0; position: sticky; top: 84px; }
+.side { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 18px 16px; grid-area: one; border-top: 4px solid var(--orange); }
+.side[data-p="2"] { grid-area: two; border-top-color: var(--teal); }
+.side .mrow { flex-wrap: wrap; gap: 6px 4px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.side .mrow:last-child { border-bottom: 0; padding-bottom: 0; }
+.side .mrow .time { order: 2; flex: 1 1 130px; padding-left: 48px; }
+.side .mrow .time .input { width: auto; flex: 1; }
+.hint { display: flex; justify-content: center; gap: 8px; color: var(--text-muted); font-size: 13px; }
+.side .list { display: flex; flex-direction: column; gap: 10px; }
+.side .list:empty, .side .palette:empty { display: none; }
+.side .icongrid { max-height: 320px; overflow: auto; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
+.side .mrow .name { flex: 1 1 120px; }
+.using { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 14px 4px 8px; border: 2px solid var(--border); border-radius: var(--r-md); background: var(--surface); font-weight: 600; font-size: 13px; transition: border-color var(--dur), background var(--dur); }
+.chip:hover { border-color: var(--text-faint); }
+.chip.on { border-color: var(--orange); background: var(--orange-soft); }
+@media (max-width: 1080px) {
+  .duo { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "stage stage" "one two"; gap: 16px; }
+}
+@media (max-width: 1360px) {
+  .plays { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "stage stage" "one two"; max-width: 1100px !important; }
+  .plays .stage { position: static; }
+}
+@media (max-width: 760px) { .plays { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "one" "two"; } }
+@media (max-width: 480px) {
+  .duo { gap: 16px 10px; }
+  .player { padding: 12px 10px; }
+  .move { flex-wrap: wrap; gap: 2px 8px; padding: 6px 8px; }
+  .move span { flex-basis: 100%; }
+}

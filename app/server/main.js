@@ -11,7 +11,7 @@ const PORT = Number(process.env.FRAMEPEG_PORT || process.argv[2] || 5320);
 const VERSION = (/version: '([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'src', 'ui.js'), 'utf8')) || [])[1];
 const auth = require('./auth')(DATA);
 const clips = require('./clips')(DATA);
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
 const HEAD = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
